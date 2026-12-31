@@ -1,0 +1,2027 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>IMPOSTER – Pass-and-Play Partyspiel</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      --bg-deep: #0b1120;
+      --bg-card: #131c31;
+      --bg-elevated: #1c2742;
+      --bg-input: #0f172a;
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.35);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.32);
+      --accent-violet: #8b5cf6;
+      --accent-violet-glow: rgba(139, 92, 246, 0.32);
+      --accent-emerald: #10b981;
+      --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-pill: 999px;
+
+      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.15), transparent 45%),
+        radial-gradient(circle at 85% 90%, rgba(6, 182, 212, 0.13), transparent 45%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       APP CONTAINER & SCREENS
+       ========================================================================== */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      padding: 20px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      gap: 16px;
+      animation: fadeSlideIn var(--transition-smooth) forwards;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==========================================================================
+       TYPOGRAPHY & HEADER
+       ========================================================================== */
+    .app-header {
+      text-align: center;
+      padding: 4px 0 2px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 8px;
+    }
+
+    .app-title {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 0%, #c4b5fd 55%, #22d3ee 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.15;
+    }
+
+    .app-subtitle {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       CARDS & SECTIONS
+       ========================================================================== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* ==========================================================================
+       PLAYER LIST
+       ========================================================================== */
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-index {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .player-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      color: var(--text-primary);
+      font-size: 0.98rem;
+      font-weight: 500;
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .player-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+    }
+
+    .btn-remove-player {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      background: rgba(239, 68, 68, 0.1);
+      color: #fca5a5;
+      font-size: 1.25rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-remove-player:hover:not(:disabled),
+    .btn-remove-player:active:not(:disabled) {
+      background: rgba(239, 68, 68, 0.25);
+      color: #ffffff;
+    }
+
+    .btn-remove-player:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
+
+    .btn-add-player {
+      width: 100%;
+      padding: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed rgba(6, 182, 212, 0.45);
+      background: rgba(6, 182, 212, 0.08);
+      color: var(--accent-cyan);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-add-player:hover:not(:disabled),
+    .btn-add-player:active:not(:disabled) {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-add-player:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* ==========================================================================
+       SEGMENTED CONTROLS, TOGGLES & CHIPS
+       ========================================================================== */
+    .segmented-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .segmented-group.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .segmented-group.cols-5 {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .seg-btn {
+      padding: 11px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(139, 92, 246, 0.22));
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.18);
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .mode-desc {
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .toggle-label {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      transition: var(--transition-fast);
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      transition: var(--transition-fast);
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .chip.active {
+      background: rgba(139, 92, 246, 0.22);
+      border-color: var(--accent-violet);
+      color: #ffffff;
+    }
+
+    /* Reset History Row */
+    .history-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .btn-link-reset {
+      background: none;
+      border: none;
+      color: var(--accent-cyan);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      transition: background var(--transition-fast);
+    }
+
+    .btn-link-reset:hover,
+    .btn-link-reset:active {
+      background: rgba(6, 182, 212, 0.14);
+    }
+
+    /* ==========================================================================
+       BUTTONS & ALERTS
+       ========================================================================== */
+    .btn-primary {
+      width: 100%;
+      padding: 16px 20px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-violet) 100%);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px var(--accent-cyan-glow);
+      transition: transform var(--transition-fast), opacity var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 14px 18px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.98);
+      background: #253355;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    .inline-alert {
+      display: none;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .inline-alert.visible {
+      display: block;
+    }
+
+    /* ==========================================================================
+       PROGRESS BAR
+       ========================================================================== */
+    .progress-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-text {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bg-elevated);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+      border-radius: var(--radius-pill);
+      transition: width var(--transition-smooth);
+    }
+
+    /* ==========================================================================
+       PASS & HOLD-TO-REVEAL SCREEN (ANTI-VERRAT-DESIGN)
+       ========================================================================== */
+    .center-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .player-handoff-banner {
+      text-align: center;
+      padding: 10px 12px 4px;
+    }
+
+    .handoff-label {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .handoff-name {
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* Feste Kartenhöhe & identisches Design für alle Rollen (kein Farbunterschied!) */
+    .hold-zone {
+      position: relative;
+      width: 100%;
+      min-height: 270px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      /* Verhindert Markieren, Kontextmenü & Scrollen beim Gedrückthalten */
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+      transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
+    }
+
+    .hold-zone.is-holding {
+      border-color: var(--accent-cyan);
+      background: #16223b;
+      transform: scale(0.99);
+    }
+
+    .hold-cover,
+    .hold-secret {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hold-secret {
+      display: none;
+    }
+
+    .hold-zone.is-holding .hold-cover {
+      display: none;
+    }
+
+    .hold-zone.is-holding .hold-secret {
+      display: flex;
+    }
+
+    .hold-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      margin-bottom: 4px;
+    }
+
+    .hold-cta-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .hold-cta-sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      max-width: 280px;
+    }
+
+    /* Identische Typografie für Crew & Imposter */
+    .secret-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+    }
+
+    .secret-main-word {
+      font-size: 2.15rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1.15;
+      word-break: break-word;
+      margin: 4px 0;
+    }
+
+    .secret-meta-line {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-height: 1.4em;
+    }
+
+    .secret-sub-line {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      min-height: 1.4em;
+    }
+
+    .seen-indicator {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-height: 20px;
+    }
+
+    .seen-indicator.ready {
+      color: var(--accent-emerald);
+    }
+
+    /* ==========================================================================
+       DISCUSSION & TIMER
+       ========================================================================== */
+    .starter-banner {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(139, 92, 246, 0.16));
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      text-align: center;
+    }
+
+    .starter-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 4px;
+    }
+
+    .starter-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .timer-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .timer-display {
+      font-size: 3rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      line-height: 1;
+    }
+
+    .timer-display.warning {
+      color: var(--accent-amber);
+    }
+
+    .timer-display.expired {
+      color: var(--accent-red);
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .timer-controls button {
+      flex: 1;
+      padding: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .timer-controls .btn-timer-main {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+    }
+
+    .rules-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .rules-box summary {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .rules-box summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .rules-list {
+      margin-top: 12px;
+      padding-left: 18px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       TWO-STAGE RESOLUTION SCREEN
+       ========================================================================== */
+    .reveal-stage-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+
+    .imposter-reveal-names {
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .last-chance-note {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      background: rgba(139, 92, 246, 0.12);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-top: 4px;
+    }
+
+    .word-reveal-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      animation: fadeSlideIn var(--transition-smooth) forwards;
+    }
+
+    .word-reveal-box.visible {
+      display: flex;
+    }
+
+    .reveal-summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 12px;
+    }
+
+    .reveal-summary-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .summary-label {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .summary-value {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-align: right;
+    }
+
+    .summary-value.word-text {
+      color: var(--accent-cyan);
+      font-size: 1.15rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- ======================================================================
+         SCREEN 1: SETUP
+         ====================================================================== -->
+    <section id="screen-setup" class="screen active" aria-label="Spieleinstellungen">
+      <header class="app-header">
+        <div class="brand-badge">🎭 Pass-and-Play</div>
+        <h1 class="app-title">IMPOSTER</h1>
+        <p class="app-subtitle">Finde den Hochstapler – ein Handy für alle.</p>
+      </header>
+
+      <!-- Spielerliste -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">👥 Spieler</span>
+          <span id="player-count-badge" class="section-badge">4 / 12</span>
+        </div>
+        <div id="player-list" class="player-list"></div>
+        <button id="btn-add-player" type="button" class="btn-add-player">+ Spieler hinzufügen</button>
+      </div>
+
+      <!-- Imposter-Anzahl -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">🕵️ Anzahl Imposter</span>
+        </div>
+        <div class="segmented-group" role="group" aria-label="Anzahl Imposter">
+          <button id="btn-imp-1" type="button" class="seg-btn active" data-imposters="1">1 Imposter</button>
+          <button id="btn-imp-2" type="button" class="seg-btn" data-imposters="2">2 Imposter</button>
+        </div>
+        <p id="imposter-limit-note" class="mode-desc">2 Imposter sind ab 5 Spielern verfügbar.</p>
+      </div>
+
+      <!-- Spielmodus -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">🎮 Spielmodus</span>
+        </div>
+        <div class="segmented-group" role="group" aria-label="Spielmodus">
+          <button id="btn-mode-classic" type="button" class="seg-btn active" data-mode="classic">Klassisch</button>
+          <button id="btn-mode-similar" type="button" class="seg-btn" data-mode="similar">Ähnliches Wort</button>
+        </div>
+        <p id="mode-description" class="mode-desc">
+          Der Imposter sieht „IMPOSTER“ im exakt gleichen Kartendesign und kennt das geheime Wort nicht.
+        </p>
+
+        <div id="classic-hint-row" class="toggle-row">
+          <label for="toggle-category-hint" class="toggle-label">
+            Kategorie als Hinweis für Imposter anzeigen
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="toggle-category-hint" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Schwierigkeitsgrad -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">🎯 Schwierigkeitsgrad</span>
+        </div>
+        <div class="segmented-group cols-3" role="group" aria-label="Schwierigkeitsgrad">
+          <button type="button" class="seg-btn active" data-difficulty="easy">Leicht</button>
+          <button type="button" class="seg-btn" data-difficulty="medium">Mittel</button>
+          <button type="button" class="seg-btn" data-difficulty="hard">Schwer</button>
+        </div>
+        <p id="difficulty-description" class="mode-desc">
+          Einfache, alltagsnahe Begriffe – ideal zum schnellen Losspielen.
+        </p>
+      </div>
+
+      <!-- Kategorien (für Klassik-Modus) -->
+      <div id="categories-card" class="card">
+        <div class="section-header">
+          <span class="section-title">📚 Kategorien</span>
+          <span id="category-count-badge" class="section-badge">5 aktiv</span>
+        </div>
+        <div id="category-chips" class="chips-wrap"></div>
+      </div>
+
+      <!-- Diskussions-Timer -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">⏱️ Diskussions-Timer</span>
+        </div>
+        <div class="segmented-group cols-5" role="group" aria-label="Timer">
+          <button type="button" class="seg-btn active" data-timer="0">Aus</button>
+          <button type="button" class="seg-btn" data-timer="60">1 Min</button>
+          <button type="button" class="seg-btn" data-timer="120">2 Min</button>
+          <button type="button" class="seg-btn" data-timer="180">3 Min</button>
+          <button type="button" class="seg-btn" data-timer="300">5 Min</button>
+        </div>
+      </div>
+
+      <!-- Gespielte Wörter (localStorage-Info & Reset) -->
+      <div class="history-bar">
+        <span id="used-words-info">0 Wörter bisher gespielt</span>
+        <button id="btn-reset-history" type="button" class="btn-link-reset">Zurücksetzen</button>
+      </div>
+
+      <!-- Fehlermeldung & Start-Button -->
+      <div id="setup-alert" class="inline-alert" role="alert"></div>
+      <button id="btn-start-round" type="button" class="btn-primary">Runde starten</button>
+    </section>
+
+    <!-- ======================================================================
+         SCREEN 2: PASS-AND-PLAY MIT „GEDRÜCKT HALTEN“-SCHUTZ
+         ====================================================================== -->
+    <section id="screen-pass" class="screen" aria-label="Rolle ansehen">
+      <div class="progress-bar-wrap">
+        <div class="progress-text">
+          <span id="pass-progress-label">Spieler 1 von 4</span>
+          <span>Geheim</span>
+        </div>
+        <div class="progress-track">
+          <div id="pass-progress-fill" class="progress-fill" style="width: 25%;"></div>
+        </div>
+      </div>
+
+      <div class="center-stage">
+        <div class="player-handoff-banner">
+          <div class="handoff-label">Handy weitergeben an</div>
+          <div id="pass-player-name" class="handoff-name">Spieler 1</div>
+        </div>
+
+        <!-- Gedrückt-halten-Bereich (identisches Design für alle Spieler) -->
+        <div id="hold-zone" class="hold-zone" role="button" tabindex="0" aria-label="Gedrückt halten zum Aufdecken">
+          <div class="hold-cover">
+            <div class="hold-icon">👆</div>
+            <div class="hold-cta-title">Gedrückt halten zum Aufdecken</div>
+            <div class="hold-cta-sub">
+              Sobald du loslässt, wird dein Begriff sofort wieder verborgen.
+            </div>
+          </div>
+
+          <div class="hold-secret">
+            <div class="secret-pill">Geheim</div>
+            <div id="secret-main-word" class="secret-main-word">Pizza</div>
+            <div id="secret-meta-line" class="secret-meta-line">Kategorie: Essen &amp; Trinken</div>
+            <div id="secret-sub-line" class="secret-sub-line"></div>
+          </div>
+        </div>
+
+        <div id="seen-indicator" class="seen-indicator">
+          Halte die Karte kurz gedrückt, um weiterzugehen.
+        </div>
+      </div>
+
+      <div class="action-stack">
+        <button id="btn-next-player" type="button" class="btn-primary" disabled>
+          Weiter zum nächsten Spieler
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SCREEN 3: DISKUSSIONSPHASE
+         ====================================================================== -->
+    <section id="screen-discuss" class="screen" aria-label="Diskussionsphase">
+      <header class="app-header">
+        <div class="brand-badge">💬 Diskussionsphase</div>
+        <h2 class="app-title" style="font-size: 1.75rem;">Wer ist der Imposter?</h2>
+      </header>
+
+      <div class="starter-banner">
+        <div class="starter-label">Zufälliger Startspieler</div>
+        <div id="starter-player-text" class="starter-name">🎲 Spieler 1 beginnt mit dem ersten Hinweis!</div>
+      </div>
+
+      <!-- Optionaler Timer -->
+      <div id="timer-card" class="card timer-box" style="display: none;">
+        <div class="section-title">⏱️ Verbleibende Zeit</div>
+        <div id="timer-display" class="timer-display">03:00</div>
+        <div class="timer-controls">
+          <button id="btn-timer-toggle" type="button" class="btn-timer-main">Start</button>
+          <button id="btn-timer-reset" type="button">Reset</button>
+        </div>
+      </div>
+
+      <!-- Aufklappbare Kurz-Spielregeln -->
+      <details class="rules-box">
+        <summary>📖 Kurz-Spielregeln <span>▾</span></summary>
+        <ul class="rules-list">
+          <li><strong>Hinweise geben:</strong> Reihum sagt jede Person genau <strong>ein Wort</strong>, das zum geheimen Begriff passt.</li>
+          <li><strong>Balance halten:</strong> Nicht zu offensichtlich (sonst errät der Imposter das Wort), aber auch nicht zu vage.</li>
+          <li><strong>Letzte Chance:</strong> Nach der Abstimmung deckt ihr zuerst nur den Imposter auf – er darf noch einmal versuchen, das geheime Wort zu erraten!</li>
+        </ul>
+      </details>
+
+      <div class="action-stack">
+        <button id="btn-reveal-imposter" type="button" class="btn-primary">Imposter aufdecken</button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SCREEN 4: ZWEISTUFIGE AUFLÖSUNG
+         ====================================================================== -->
+    <section id="screen-result" class="screen" aria-label="Auflösung">
+      <header class="app-header">
+        <div class="brand-badge">🎭 Auflösung</div>
+        <h2 class="app-title" style="font-size: 1.75rem;">Enttarnt!</h2>
+      </header>
+
+      <!-- Stufe 1: Nur der/die Imposter -->
+      <div class="reveal-stage-card">
+        <div id="result-imposter-heading" class="stage-label">Der Imposter war</div>
+        <div id="result-imposter-names" class="imposter-reveal-names">Spieler 2</div>
+        <div id="last-chance-note" class="last-chance-note">
+          🎯 <strong>Letzte Chance:</strong> Der Imposter darf jetzt noch versuchen, das geheime Wort zu erraten, bevor ihr es aufdeckt!
+        </div>
+      </div>
+
+      <!-- Button für Stufe 2 -->
+      <button id="btn-reveal-word" type="button" class="btn-secondary">
+        🔍 Geheimes Wort aufdecken
+      </button>
+
+      <!-- Stufe 2: Geheimes Wort (erst nach Klick sichtbar) -->
+      <div id="word-reveal-box" class="card word-reveal-box">
+        <div class="reveal-summary-row">
+          <span class="summary-label">Geheimes Wort</span>
+          <span id="summary-secret-word" class="summary-value word-text">Pizza</span>
+        </div>
+        <div id="summary-imposter-word-row" class="reveal-summary-row" style="display: none;">
+          <span class="summary-label">Imposter-Wort</span>
+          <span id="summary-imposter-word" class="summary-value">Burger</span>
+        </div>
+        <div class="reveal-summary-row">
+          <span class="summary-label">Kategorie</span>
+          <span id="summary-category" class="summary-value">Essen &amp; Trinken</span>
+        </div>
+      </div>
+
+      <!-- 1-Klick-Folgerunde & Einstellungen -->
+      <div class="action-stack">
+        <button id="btn-new-round" type="button" class="btn-primary">Nächste Runde (gleiche Spieler)</button>
+        <button id="btn-edit-settings" type="button" class="btn-secondary">Einstellungen</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ========================================================================
+       1. WORTLISTEN & DATEN (LEICHT, MITTEL, SCHWER)
+       ======================================================================== */
+    const STORAGE_KEY = "imposter_pass_and_play_v2";
+
+    const CLASSIC_WORDS = {
+      easy: {
+        "Essen & Trinken": [
+          "Pizza", "Apfel", "Eiscreme", "Kaffee", "Pommes",
+          "Schokolade", "Banane", "Käse", "Suppe", "Pfannkuchen",
+          "Brot", "Erdbeere", "Spaghetti", "Kuchen", "Burger",
+          "Salat", "Brezel", "Honig", "Popcorn", "Kakao"
+        ],
+        "Orte": [
+          "Strand", "Kino", "Schule", "Krankenhaus", "Flughafen",
+          "Supermarkt", "Zoo", "Schwimmbad", "Wald", "Spielplatz",
+          "Bäckerei", "Bahnhof", "Museum", "Park", "Restaurant",
+          "Bibliothek", "Berg", "Bauernhof", "Stadion", "Hotel"
+        ],
+        "Tiere": [
+          "Hund", "Elefant", "Pinguin", "Katze", "Giraffe",
+          "Hai", "Biene", "Pferd", "Frosch", "Löwe",
+          "Delfin", "Eule", "Hase", "Schildkröte", "Affe",
+          "Kuh", "Schmetterling", "Känguru", "Fuchs", "Bär"
+        ],
+        "Alltag & Gegenstände": [
+          "Zahnbürste", "Smartphone", "Regenschirm", "Fahrrad", "Bett",
+          "Spiegel", "Schlüssel", "Brille", "Rucksack", "Uhr",
+          "Lampe", "Kissen", "Schere", "Kerze", "Buch",
+          "Tasse", "Stuhl", "Kamera", "Kopfhörer", "Koffer"
+        ],
+        "Berufe & Freizeit": [
+          "Arzt", "Feuerwehr", "Fußball", "Lehrer", "Polizei",
+          "Koch", "Pilot", "Gitarre", "Camping", "Schwimmen",
+          "Maler", "Bäcker", "Fahrradfahren", "Tanzen", "Angeln",
+          "Fotograf", "Kellner", "Skifahren", "Lesen", "Gartenarbeit"
+        ]
+      },
+      medium: {
+        "Essen & Trinken": [
+          "Lasagne", "Avocado", "Croissant", "Sushi", "Zimt",
+          "Espresso", "Knoblauch", "Mango", "Tiramisu", "Ketchup"
+        ],
+        "Orte": [
+          "Leuchtturm", "Sauna", "Tankstelle", "Friedhof", "Freizeitpark",
+          "Zahnarztpraxis", "U-Bahn", "Baustelle", "Sternwarte", "Marktplatz"
+        ],
+        "Tiere": [
+          "Chamäleon", "Flamingo", "Igel", "Oktopus", "Waschbär",
+          "Storch", "Qualle", "Gepard", "Maulwurf", "Papagei"
+        ],
+        "Alltag & Gegenstände": [
+          "Kompass", "Wasserkocher", "Sicherheitsnadel", "Fernbedienung", "Korkenzieher",
+          "Wecker", "Steckdose", "Klebeband", "Taschenlampe", "Briefkasten"
+        ],
+        "Berufe & Freizeit": [
+          "Architekt", "Detektiv", "Yoga", "Schach", "Jonglieren",
+          "Zauberer", "Schiedsrichter", "Töpfern", "Fallschirmspringen", "Journalist"
+        ]
+      },
+      hard: {
+        "Essen & Trinken": [
+          "Trüffel", "Wasabi", "Safran", "Sauerteig", "Artischocke",
+          "Kardamom", "Fondue", "Marzipan", "Matcha", "Austern"
+        ],
+        "Orte": [
+          "Labyrinth", "Katakomben", "Oase", "Quarantäne", "Botschaft",
+          "Gletscher", "Gefängnis", "Kläranlage", "Redaktion", "Tribunal"
+        ],
+        "Tiere": [
+          "Schnabeltier", "Gottesanbeterin", "Narwal", "Axolotl", "Seepferdchen",
+          "Hyäne", "Faultier", "Skorpion", "Kolibri", "Murmeltier"
+        ],
+        "Alltag & Gegenstände": [
+          "Sanduhr", "Mikroskop", "Dietrich", "Pendel", "Stethoskop",
+          "Tresor", "Megafon", "Kaleidoskop", "Briefwaage", "Feuerlöscher"
+        ],
+        "Berufe & Freizeit": [
+          "Diplomat", "Pathologe", "Origami", "Imker", "Astronom",
+          "Bauchredner", "Kartografie", "Hypnose", "Restaurator", "Philosophie"
+        ]
+      }
+    };
+
+    // Kurze 1-Wort-Stichwörter für den kompakten Startspieler-Bonus
+    const WORD_HINTS = {
+      // Leicht
+      "Pizza": "Italien", "Apfel": "Obst", "Eiscreme": "kalt", "Kaffee": "heiß", "Pommes": "salzig",
+      "Schokolade": "süß", "Banane": "gelb", "Käse": "Milch", "Suppe": "Löffel", "Pfannkuchen": "flach",
+      "Brot": "Ofen", "Erdbeere": "rot", "Spaghetti": "lang", "Kuchen": "Geburtstag", "Burger": "Brötchen",
+      "Salat": "grün", "Brezel": "Salz", "Honig": "klebrig", "Popcorn": "Kino", "Kakao": "warm",
+      "Strand": "Sand", "Kino": "dunkel", "Schule": "Lernen", "Krankenhaus": "weiß", "Flughafen": "Reisen",
+      "Supermarkt": "Einkauf", "Zoo": "Gehege", "Schwimmbad": "Wasser", "Wald": "Bäume", "Spielplatz": "Kinder",
+      "Bäckerei": "morgens", "Bahnhof": "Gleis", "Museum": "alt", "Park": "Wiese", "Restaurant": "Speisekarte",
+      "Bibliothek": "leise", "Berg": "hoch", "Bauernhof": "Land", "Stadion": "laut", "Hotel": "Urlaub",
+      "Hund": "treu", "Elefant": "groß", "Pinguin": "Eis", "Katze": "weich", "Giraffe": "hoch",
+      "Hai": "Meer", "Biene": "Sommer", "Pferd": "schnell", "Frosch": "Teich", "Löwe": "Afrika",
+      "Delfin": "Ozean", "Eule": "Nacht", "Hase": "Ohren", "Schildkröte": "langsam", "Affe": "Dschungel",
+      "Kuh": "Wiese", "Schmetterling": "bunt", "Känguru": "Australien", "Fuchs": "schlau", "Bär": "stark",
+      "Zahnbürste": "Bad", "Smartphone": "Bildschirm", "Regenschirm": "nass", "Fahrrad": "Räder", "Bett": "Schlaf",
+      "Spiegel": "Glas", "Schlüssel": "Metall", "Brille": "Augen", "Rucksack": "Tragen", "Uhr": "Zeit",
+      "Lampe": "hell", "Kissen": "weich", "Schere": "scharf", "Kerze": "Flamme", "Buch": "Seiten",
+      "Tasse": "Henkel", "Stuhl": "Sitzen", "Kamera": "Blitz", "Kopfhörer": "Musik", "Koffer": "Urlaub",
+      "Arzt": "Hilfe", "Feuerwehr": "Notfall", "Fußball": "Ball", "Lehrer": "Tafel", "Polizei": "Uniform",
+      "Koch": "Küche", "Pilot": "Himmel", "Gitarre": "Saiten", "Camping": "Zelt", "Schwimmen": "Wasser",
+      "Maler": "Farbe", "Bäcker": "früh", "Fahrradfahren": "draußen", "Tanzen": "Rhythmus", "Angeln": "Geduld",
+      "Fotograf": "Bild", "Kellner": "Tablett", "Skifahren": "Winter", "Lesen": "ruhig", "Gartenarbeit": "Erde",
+      // Mittel
+      "Lasagne": "Schichten", "Avocado": "Kern", "Croissant": "Frankreich", "Sushi": "Reis", "Zimt": "Winter",
+      "Espresso": "klein", "Knoblauch": "Geruch", "Mango": "tropisch", "Tiramisu": "Dessert", "Ketchup": "rot",
+      "Leuchtturm": "Küste", "Sauna": "Schwitzen", "Tankstelle": "Auto", "Friedhof": "still", "Freizeitpark": "Achterbahn",
+      "Zahnarztpraxis": "Bohrer", "U-Bahn": "Tunnel", "Baustelle": "Helm", "Sternwarte": "Nacht", "Marktplatz": "Stände",
+      "Chamäleon": "Farbe", "Flamingo": "rosa", "Igel": "Stacheln", "Oktopus": "Arme", "Waschbär": "Maske",
+      "Storch": "Nest", "Qualle": "durchsichtig", "Gepard": "Sprint", "Maulwurf": "Erde", "Papagei": "Sprechen",
+      "Kompass": "Norden", "Wasserkocher": "Dampf", "Sicherheitsnadel": "Stoff", "Fernbedienung": "Knöpfe", "Korkenzieher": "Flasche",
+      "Wecker": "morgens", "Steckdose": "Strom", "Klebeband": "Rolle", "Taschenlampe": "dunkel", "Briefkasten": "Post",
+      "Architekt": "Plan", "Detektiv": "Spuren", "Yoga": "Matte", "Schach": "Brett", "Jonglieren": "Bälle",
+      "Zauberer": "Trick", "Schiedsrichter": "Pfeife", "Töpfern": "Ton", "Fallschirmspringen": "Höhe", "Journalist": "Zeitung",
+      // Schwer
+      "Trüffel": "teuer", "Wasabi": "scharf", "Safran": "gelb", "Sauerteig": "Bäcker", "Artischocke": "Blätter",
+      "Kardamom": "Gewürz", "Fondue": "Topf", "Marzipan": "Mandeln", "Matcha": "grün", "Austern": "Schale",
+      "Labyrinth": "verirren", "Katakomben": "unterirdisch", "Oase": "Wüste", "Quarantäne": "isoliert", "Botschaft": "Ausland",
+      "Gletscher": "Eis", "Gefängnis": "Gitter", "Kläranlage": "Wasser", "Redaktion": "Nachrichten", "Tribunal": "Urteil",
+      "Schnabeltier": "Australien", "Gottesanbeterin": "Insekt", "Narwal": "Stoßzahn", "Axolotl": "Wasser", "Seepferdchen": "Meer",
+      "Hyäne": "Lachen", "Faultier": "langsam", "Skorpion": "Wüste", "Kolibri": "winzig", "Murmeltier": "Winterschlaf",
+      "Sanduhr": "rieseln", "Mikroskop": "winzig", "Dietrich": "Schloss", "Pendel": "schwingen", "Stethoskop": "Herz",
+      "Tresor": "Code", "Megafon": "laut", "Kaleidoskop": "Muster", "Briefwaage": "Gramm", "Feuerlöscher": "Schaum",
+      "Diplomat": "Verhandlung", "Pathologe": "Labor", "Origami": "Papier", "Imker": "Honig", "Astronom": "Sterne",
+      "Bauchredner": "Puppe", "Kartografie": "Landkarte", "Hypnose": "Trance", "Restaurator": "Gemälde", "Philosophie": "Denken"
+    };
+
+    const SIMILAR_PAIRS = {
+      easy: [
+        { wordA: "Kaffee", wordB: "Tee", category: "Essen & Trinken" },
+        { wordA: "Strand", wordB: "Schwimmbad", category: "Orte" },
+        { wordA: "Hund", wordB: "Wolf", category: "Tiere" },
+        { wordA: "Fahrrad", wordB: "Motorrad", category: "Alltag & Gegenstände" },
+        { wordA: "Pizza", wordB: "Burger", category: "Essen & Trinken" },
+        { wordA: "Kino", wordB: "Theater", category: "Orte" },
+        { wordA: "Apfel", wordB: "Birne", category: "Essen & Trinken" },
+        { wordA: "Katze", wordB: "Tiger", category: "Tiere" },
+        { wordA: "Brille", wordB: "Sonnenbrille", category: "Alltag & Gegenstände" },
+        { wordA: "Rucksack", wordB: "Koffer", category: "Alltag & Gegenstände" },
+        { wordA: "Bett", wordB: "Sofa", category: "Alltag & Gegenstände" },
+        { wordA: "Schule", wordB: "Universität", category: "Orte" },
+        { wordA: "Wald", wordB: "Park", category: "Orte" },
+        { wordA: "Fußball", wordB: "Handball", category: "Berufe & Freizeit" },
+        { wordA: "Arzt", wordB: "Zahnarzt", category: "Berufe & Freizeit" },
+        { wordA: "Pommes", wordB: "Chips", category: "Essen & Trinken" },
+        { wordA: "Schokolade", wordB: "Gummibärchen", category: "Essen & Trinken" },
+        { wordA: "Flugzeug", wordB: "Hubschrauber", category: "Alltag & Gegenstände" },
+        { wordA: "Gitarre", wordB: "Klavier", category: "Berufe & Freizeit" },
+        { wordA: "Regen", wordB: "Schnee", category: "Alltag & Gegenstände" },
+        { wordA: "Eiscreme", wordB: "Pudding", category: "Essen & Trinken" },
+        { wordA: "Bäckerei", wordB: "Café", category: "Orte" },
+        { wordA: "Zug", wordB: "Bus", category: "Alltag & Gegenstände" },
+        { wordA: "Berg", wordB: "Hügel", category: "Orte" }
+      ],
+      medium: [
+        { wordA: "Lasagne", wordB: "Auflauf", category: "Essen & Trinken" },
+        { wordA: "Sauna", wordB: "Dampfbad", category: "Orte" },
+        { wordA: "Delfin", wordB: "Wal", category: "Tiere" },
+        { wordA: "Wecker", wordB: "Stoppuhr", category: "Alltag & Gegenstände" },
+        { wordA: "Schach", wordB: "Dame", category: "Berufe & Freizeit" },
+        { wordA: "Sushi", wordB: "Maki", category: "Essen & Trinken" },
+        { wordA: "Hotel", wordB: "Hostel", category: "Orte" },
+        { wordA: "Fuchs", wordB: "Kojote", category: "Tiere" },
+        { wordA: "Kerze", wordB: "Fackel", category: "Alltag & Gegenstände" },
+        { wordA: "Yoga", wordB: "Pilates", category: "Berufe & Freizeit" },
+        { wordA: "Ketchup", wordB: "Tomatenmark", category: "Essen & Trinken" },
+        { wordA: "Kino", wordB: "Autokino", category: "Orte" }
+      ],
+      hard: [
+        { wordA: "Espresso", wordB: "Ristretto", category: "Essen & Trinken" },
+        { wordA: "Labyrinth", wordB: "Irrgarten", category: "Orte" },
+        { wordA: "Krokodil", wordB: "Alligator", category: "Tiere" },
+        { wordA: "Teleskop", wordB: "Mikroskop", category: "Alltag & Gegenstände" },
+        { wordA: "Astrologie", wordB: "Astronomie", category: "Berufe & Freizeit" },
+        { wordA: "Butter", wordB: "Margarine", category: "Essen & Trinken" },
+        { wordA: "Gletscher", wordB: "Eisberg", category: "Orte" },
+        { wordA: "Biene", wordB: "Wespe", category: "Tiere" },
+        { wordA: "Kompass", wordB: "Navi", category: "Alltag & Gegenstände" },
+        { wordA: "Richter", wordB: "Anwalt", category: "Berufe & Freizeit" },
+        { wordA: "Safran", wordB: "Kurkuma", category: "Essen & Trinken" },
+        { wordA: "Oase", wordB: "Fata Morgana", category: "Orte" }
+      ]
+    };
+
+    const ALL_CATEGORIES = Object.keys(CLASSIC_WORDS.easy);
+
+    /* ========================================================================
+       2. SPIELZUSTAND & LOCALSTORAGE
+       ======================================================================== */
+    const state = {
+      players: ["Spieler 1", "Spieler 2", "Spieler 3", "Spieler 4"],
+      imposterCount: 1,
+      mode: "classic",       // "classic" | "similar"
+      difficulty: "easy",    // "easy" | "medium" | "hard"
+      showCategoryHint: true,
+      selectedCategories: [...ALL_CATEGORIES],
+      timerSeconds: 0,
+
+      usedClassicKeys: new Set(),
+      usedSimilarKeys: new Set(),
+
+      round: {
+        imposterIndices: [],
+        secretWord: "",
+        imposterWord: "",
+        category: "",
+        currentPlayerIdx: 0,
+        starterIdx: 0,
+        hasSeenCurrentRole: false
+      },
+
+      timer: {
+        remaining: 0,
+        running: false,
+        intervalId: null
+      }
+    };
+
+    function saveState() {
+      try {
+        const payload = {
+          players: state.players,
+          imposterCount: state.imposterCount,
+          mode: state.mode,
+          difficulty: state.difficulty,
+          showCategoryHint: state.showCategoryHint,
+          selectedCategories: state.selectedCategories,
+          timerSeconds: state.timerSeconds,
+          usedClassicKeys: Array.from(state.usedClassicKeys),
+          usedSimilarKeys: Array.from(state.usedSimilarKeys)
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        // Ignorieren, falls localStorage im privaten Modus blockiert ist
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+
+        if (Array.isArray(data.players) && data.players.length >= 3 && data.players.length <= 12) {
+          state.players = data.players.map((p) => String(p));
+        }
+        if (data.imposterCount === 1 || data.imposterCount === 2) {
+          state.imposterCount = data.imposterCount;
+        }
+        if (data.mode === "classic" || data.mode === "similar") {
+          state.mode = data.mode;
+        }
+        if (["easy", "medium", "hard"].includes(data.difficulty)) {
+          state.difficulty = data.difficulty;
+        }
+        if (typeof data.showCategoryHint === "boolean") {
+          state.showCategoryHint = data.showCategoryHint;
+        }
+        if (Array.isArray(data.selectedCategories) && data.selectedCategories.length > 0) {
+          const valid = data.selectedCategories.filter((c) => ALL_CATEGORIES.includes(c));
+          if (valid.length > 0) state.selectedCategories = valid;
+        }
+        if ([0, 60, 120, 180, 300].includes(Number(data.timerSeconds))) {
+          state.timerSeconds = Number(data.timerSeconds);
+        }
+        if (Array.isArray(data.usedClassicKeys)) {
+          state.usedClassicKeys = new Set(data.usedClassicKeys);
+        }
+        if (Array.isArray(data.usedSimilarKeys)) {
+          state.usedSimilarKeys = new Set(data.usedSimilarKeys);
+        }
+      } catch (err) {
+        // Bei defekten Daten einfach Standardwerte verwenden
+      }
+    }
+
+    /* ========================================================================
+       3. DOM-REFERENZEN
+       ======================================================================== */
+    const els = {
+      screens: {
+        setup: document.getElementById("screen-setup"),
+        pass: document.getElementById("screen-pass"),
+        discuss: document.getElementById("screen-discuss"),
+        result: document.getElementById("screen-result")
+      },
+      playerList: document.getElementById("player-list"),
+      playerCountBadge: document.getElementById("player-count-badge"),
+      btnAddPlayer: document.getElementById("btn-add-player"),
+      btnImp1: document.getElementById("btn-imp-1"),
+      btnImp2: document.getElementById("btn-imp-2"),
+      imposterLimitNote: document.getElementById("imposter-limit-note"),
+      btnModeClassic: document.getElementById("btn-mode-classic"),
+      btnModeSimilar: document.getElementById("btn-mode-similar"),
+      modeDescription: document.getElementById("mode-description"),
+      difficultyDescription: document.getElementById("difficulty-description"),
+      classicHintRow: document.getElementById("classic-hint-row"),
+      toggleCategoryHint: document.getElementById("toggle-category-hint"),
+      categoriesCard: document.getElementById("categories-card"),
+      categoryChips: document.getElementById("category-chips"),
+      categoryCountBadge: document.getElementById("category-count-badge"),
+      usedWordsInfo: document.getElementById("used-words-info"),
+      btnResetHistory: document.getElementById("btn-reset-history"),
+      setupAlert: document.getElementById("setup-alert"),
+      btnStartRound: document.getElementById("btn-start-round"),
+
+      // Pass & Hold-to-Reveal
+      passProgressLabel: document.getElementById("pass-progress-label"),
+      passProgressFill: document.getElementById("pass-progress-fill"),
+      passPlayerName: document.getElementById("pass-player-name"),
+      holdZone: document.getElementById("hold-zone"),
+      secretMainWord: document.getElementById("secret-main-word"),
+      secretMetaLine: document.getElementById("secret-meta-line"),
+      secretSubLine: document.getElementById("secret-sub-line"),
+      seenIndicator: document.getElementById("seen-indicator"),
+      btnNextPlayer: document.getElementById("btn-next-player"),
+
+      // Discuss
+      starterPlayerText: document.getElementById("starter-player-text"),
+      timerCard: document.getElementById("timer-card"),
+      timerDisplay: document.getElementById("timer-display"),
+      btnTimerToggle: document.getElementById("btn-timer-toggle"),
+      btnTimerReset: document.getElementById("btn-timer-reset"),
+      btnRevealImposter: document.getElementById("btn-reveal-imposter"),
+
+      // Two-Stage Result
+      resultImposterHeading: document.getElementById("result-imposter-heading"),
+      resultImposterNames: document.getElementById("result-imposter-names"),
+      lastChanceNote: document.getElementById("last-chance-note"),
+      btnRevealWord: document.getElementById("btn-reveal-word"),
+      wordRevealBox: document.getElementById("word-reveal-box"),
+      summarySecretWord: document.getElementById("summary-secret-word"),
+      summaryImposterWordRow: document.getElementById("summary-imposter-word-row"),
+      summaryImposterWord: document.getElementById("summary-imposter-word"),
+      summaryCategory: document.getElementById("summary-category"),
+      btnNewRound: document.getElementById("btn-new-round"),
+      btnEditSettings: document.getElementById("btn-edit-settings")
+    };
+
+    /* ========================================================================
+       4. HILFSFUNKTIONEN
+       ======================================================================== */
+    function showScreen(screenKey) {
+      Object.values(els.screens).forEach((s) => s.classList.remove("active"));
+      els.screens[screenKey].classList.add("active");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function showSetupAlert(message) {
+      els.setupAlert.textContent = message;
+      els.setupAlert.classList.add("visible");
+    }
+
+    function clearSetupAlert() {
+      els.setupAlert.classList.remove("visible");
+    }
+
+    function getCleanPlayerNames() {
+      return state.players.map((name, idx) => {
+        const trimmed = name.trim();
+        return trimmed.length > 0 ? trimmed : `Spieler ${idx + 1}`;
+      });
+    }
+
+    function randomInt(max) {
+      return Math.floor(Math.random() * max);
+    }
+
+    /* ========================================================================
+       5. SETUP-UI RENDERN & AKTUALISIEREN
+       ======================================================================== */
+    function renderPlayers() {
+      els.playerList.innerHTML = "";
+      const count = state.players.length;
+      els.playerCountBadge.textContent = `${count} / 12`;
+      els.btnAddPlayer.disabled = count >= 12;
+
+      state.players.forEach((name, index) => {
+        const row = document.createElement("div");
+        row.className = "player-row";
+
+        const badge = document.createElement("div");
+        badge.className = "player-index";
+        badge.textContent = index + 1;
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "player-input";
+        input.value = name;
+        input.placeholder = `Spieler ${index + 1}`;
+        input.maxLength = 22;
+        input.setAttribute("aria-label", `Name für Spieler ${index + 1}`);
+        input.addEventListener("input", (e) => {
+          state.players[index] = e.target.value;
+          saveState();
+        });
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn-remove-player";
+        removeBtn.innerHTML = "&times;";
+        removeBtn.disabled = count <= 3;
+        removeBtn.setAttribute("aria-label", `Spieler ${index + 1} entfernen`);
+        removeBtn.addEventListener("click", () => {
+          if (state.players.length > 3) {
+            state.players.splice(index, 1);
+            updateImposterAvailability();
+            renderPlayers();
+            saveState();
+          }
+        });
+
+        row.appendChild(badge);
+        row.appendChild(input);
+        row.appendChild(removeBtn);
+        els.playerList.appendChild(row);
+      });
+
+      updateImposterAvailability();
+    }
+
+    function updateImposterAvailability() {
+      const canHaveTwo = state.players.length >= 5;
+      els.btnImp2.disabled = !canHaveTwo;
+      if (!canHaveTwo && state.imposterCount === 2) {
+        state.imposterCount = 1;
+      }
+      els.btnImp1.classList.toggle("active", state.imposterCount === 1);
+      els.btnImp2.classList.toggle("active", state.imposterCount === 2);
+      els.imposterLimitNote.textContent = canHaveTwo
+        ? "Bei 5 oder mehr Spielern könnt ihr auch mit 2 Impostern spielen."
+        : "2 Imposter sind ab 5 Spielern verfügbar.";
+    }
+
+    function renderCategories() {
+      els.categoryChips.innerHTML = "";
+      els.categoryCountBadge.textContent = `${state.selectedCategories.length} aktiv`;
+
+      ALL_CATEGORIES.forEach((cat) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        const isActive = state.selectedCategories.includes(cat);
+        chip.className = `chip ${isActive ? "active" : ""}`;
+        chip.textContent = cat;
+        chip.addEventListener("click", () => {
+          clearSetupAlert();
+          if (state.selectedCategories.includes(cat)) {
+            if (state.selectedCategories.length === 1) {
+              showSetupAlert("Mindestens eine Kategorie muss aktiv bleiben.");
+              return;
+            }
+            state.selectedCategories = state.selectedCategories.filter((c) => c !== cat);
+          } else {
+            state.selectedCategories.push(cat);
+          }
+          renderCategories();
+          saveState();
+        });
+        els.categoryChips.appendChild(chip);
+      });
+    }
+
+    function updateModeUI() {
+      const isClassic = state.mode === "classic";
+      els.btnModeClassic.classList.toggle("active", isClassic);
+      els.btnModeSimilar.classList.toggle("active", !isClassic);
+      els.classicHintRow.style.display = isClassic ? "flex" : "none";
+      els.categoriesCard.style.display = isClassic ? "block" : "none";
+      els.toggleCategoryHint.checked = state.showCategoryHint;
+
+      els.modeDescription.textContent = isClassic
+        ? "Der Imposter sieht „IMPOSTER“ im exakt gleichen Kartendesign und kennt das geheime Wort nicht."
+        : "Der Imposter bekommt ein ähnliches Wort (z. B. Tee statt Kaffee) im selben Design – niemand weiß sicher, wer der Imposter ist!";
+    }
+
+    function updateDifficultyUI() {
+      document.querySelectorAll("[data-difficulty]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.difficulty === state.difficulty);
+      });
+
+      const descriptions = {
+        easy: "Einfache, alltagsnahe Begriffe – ideal zum schnellen Losspielen.",
+        medium: "Spezifischere Begriffe und engere Wortpaare für etwas mehr Knobelei.",
+        hard: "Knifflige, seltenere Begriffe und extrem ähnliche Wortpaare für Profis!"
+      };
+      els.difficultyDescription.textContent = descriptions[state.difficulty];
+    }
+
+    function updateTimerSetupUI() {
+      document.querySelectorAll("[data-timer]").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.timer) === state.timerSeconds);
+      });
+    }
+
+    function updateUsedWordsUI() {
+      const totalUsed = state.usedClassicKeys.size + state.usedSimilarKeys.size;
+      els.usedWordsInfo.textContent = totalUsed === 1
+        ? "1 Wort bisher gespielt"
+        : `${totalUsed} Wörter bisher gespielt`;
+    }
+
+    /* ========================================================================
+       6. RUNDEN-LOGIK (WORT-AUSWAHL & ROLLEN)
+       ======================================================================== */
+    function pickWordForRound() {
+      if (state.mode === "classic") {
+        const wordBank = CLASSIC_WORDS[state.difficulty];
+        const pool = [];
+        state.selectedCategories.forEach((cat) => {
+          (wordBank[cat] || []).forEach((word) => {
+            pool.push({ category: cat, word, key: `${state.difficulty}::${cat}::${word}` });
+          });
+        });
+
+        let available = pool.filter((item) => !state.usedClassicKeys.has(item.key));
+        if (available.length === 0) {
+          pool.forEach((item) => state.usedClassicKeys.delete(item.key));
+          available = pool;
+        }
+
+        const chosen = available[randomInt(available.length)];
+        state.usedClassicKeys.add(chosen.key);
+        saveState();
+        updateUsedWordsUI();
+
+        return {
+          secretWord: chosen.word,
+          imposterWord: "",
+          category: chosen.category
+        };
+      } else {
+        const pairs = SIMILAR_PAIRS[state.difficulty];
+        let availableIndices = [];
+        for (let i = 0; i < pairs.length; i++) {
+          const key = `${state.difficulty}::${i}`;
+          if (!state.usedSimilarKeys.has(key)) {
+            availableIndices.push(i);
+          }
+        }
+        if (availableIndices.length === 0) {
+          for (let i = 0; i < pairs.length; i++) {
+            state.usedSimilarKeys.delete(`${state.difficulty}::${i}`);
+          }
+          availableIndices = pairs.map((_, i) => i);
+        }
+
+        const chosenIdx = availableIndices[randomInt(availableIndices.length)];
+        state.usedSimilarKeys.add(`${state.difficulty}::${chosenIdx}`);
+        saveState();
+        updateUsedWordsUI();
+
+        const pair = pairs[chosenIdx];
+        const flip = Math.random() < 0.5;
+        return {
+          secretWord: flip ? pair.wordA : pair.wordB,
+          imposterWord: flip ? pair.wordB : pair.wordA,
+          category: pair.category
+        };
+      }
+    }
+
+    function startNewRound() {
+      clearSetupAlert();
+      stopTimer();
+
+      const names = getCleanPlayerNames();
+      state.players = names;
+      saveState();
+
+      const { secretWord, imposterWord, category } = pickWordForRound();
+
+      const indices = names.map((_, idx) => idx);
+      const imposterIndices = [];
+      for (let i = 0; i < state.imposterCount; i++) {
+        const pick = randomInt(indices.length);
+        imposterIndices.push(indices.splice(pick, 1)[0]);
+      }
+
+      state.round = {
+        imposterIndices,
+        secretWord,
+        imposterWord,
+        category,
+        currentPlayerIdx: 0,
+        starterIdx: randomInt(names.length),
+        hasSeenCurrentRole: false
+      };
+
+      preparePassScreen();
+      showScreen("pass");
+    }
+
+    /* ========================================================================
+       7. PASS-AND-HOLD ABLAUF (IDENTISCHES DESIGN + GEDRÜCKT HALTEN)
+       ======================================================================== */
+    function preparePassScreen() {
+      const idx = state.round.currentPlayerIdx;
+      const total = state.players.length;
+      const pct = ((idx + 1) / total) * 100;
+      const isImposter = state.round.imposterIndices.includes(idx);
+
+      state.round.hasSeenCurrentRole = false;
+      els.holdZone.classList.remove("is-holding");
+
+      els.passProgressLabel.textContent = `Spieler ${idx + 1} von ${total}`;
+      els.passProgressFill.style.width = `${pct}%`;
+      els.passPlayerName.textContent = state.players[idx];
+
+      // Inhalt der neutralen Karte vorbereiten (visuell absolut identisch!)
+      if (state.mode === "classic" && isImposter) {
+        els.secretMainWord.textContent = "IMPOSTER";
+        els.secretMetaLine.textContent = state.showCategoryHint
+          ? `Kategorie: ${state.round.category}`
+          : "Kategorie: —";
+
+        // Kompakter Startspieler-Bonus ohne auffällige Box oder langen Text
+        if (idx === state.round.starterIdx) {
+          const bonusHint = WORD_HINTS[state.round.secretWord] || state.round.category;
+          els.secretSubLine.textContent = `Du beginnst · Hinweis: ${bonusHint}`;
+        } else {
+          els.secretSubLine.textContent = "";
+        }
+      } else {
+        els.secretMainWord.textContent = isImposter
+          ? state.round.imposterWord
+          : state.round.secretWord;
+        els.secretMetaLine.textContent = `Kategorie: ${state.round.category}`;
+        els.secretSubLine.textContent = "";
+      }
+
+      // Weiter-Button erst nach einmaligem Ansehen aktivieren
+      els.btnNextPlayer.disabled = true;
+      els.btnNextPlayer.textContent = idx === total - 1
+        ? "Runde starten"
+        : "Weiter zum nächsten Spieler";
+      els.seenIndicator.textContent = "Halte die Karte kurz gedrückt, um weiterzugehen.";
+      els.seenIndicator.classList.remove("ready");
+    }
+
+    function startHolding(e) {
+      if (e) e.preventDefault();
+      els.holdZone.classList.add("is-holding");
+
+      if (!state.round.hasSeenCurrentRole) {
+        state.round.hasSeenCurrentRole = true;
+        els.btnNextPlayer.disabled = false;
+        els.seenIndicator.textContent = "✓ Gesehen – loslassen & weitergeben.";
+        els.seenIndicator.classList.add("ready");
+      }
+    }
+
+    function stopHolding(e) {
+      if (e) e.preventDefault();
+      els.holdZone.classList.remove("is-holding");
+    }
+
+    function handleNextPlayer() {
+      if (!state.round.hasSeenCurrentRole) return;
+      els.holdZone.classList.remove("is-holding");
+
+      const nextIdx = state.round.currentPlayerIdx + 1;
+      if (nextIdx < state.players.length) {
+        state.round.currentPlayerIdx = nextIdx;
+        preparePassScreen();
+      } else {
+        enterDiscussionPhase();
+      }
+    }
+
+    /* ========================================================================
+       8. DISKUSSIONSPHASE & TIMER
+       ======================================================================== */
+    function enterDiscussionPhase() {
+      const starterName = state.players[state.round.starterIdx];
+      els.starterPlayerText.textContent = `🎲 ${starterName} beginnt mit dem ersten Hinweis!`;
+
+      if (state.timerSeconds > 0) {
+        els.timerCard.style.display = "flex";
+        resetTimer();
+      } else {
+        els.timerCard.style.display = "none";
+        stopTimer();
+      }
+
+      showScreen("discuss");
+    }
+
+    function formatTime(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function renderTimer() {
+      els.timerDisplay.textContent = formatTime(state.timer.remaining);
+      els.timerDisplay.classList.remove("warning", "expired");
+      if (state.timer.remaining === 0) {
+        els.timerDisplay.classList.add("expired");
+      } else if (state.timer.remaining <= 30) {
+        els.timerDisplay.classList.add("warning");
+      }
+      els.btnTimerToggle.textContent = state.timer.running ? "Pause" : "Start";
+    }
+
+    function stopTimer() {
+      if (state.timer.intervalId) {
+        clearInterval(state.timer.intervalId);
+        state.timer.intervalId = null;
+      }
+      state.timer.running = false;
+      renderTimer();
+    }
+
+    function resetTimer() {
+      stopTimer();
+      state.timer.remaining = state.timerSeconds;
+      renderTimer();
+    }
+
+    function toggleTimer() {
+      if (state.timer.running) {
+        stopTimer();
+      } else {
+        if (state.timer.remaining <= 0) {
+          state.timer.remaining = state.timerSeconds;
+        }
+        state.timer.running = true;
+        renderTimer();
+        state.timer.intervalId = setInterval(() => {
+          if (state.timer.remaining > 0) {
+            state.timer.remaining -= 1;
+            renderTimer();
+          }
+          if (state.timer.remaining <= 0) {
+            stopTimer();
+          }
+        }, 1000);
+      }
+    }
+
+    /* ========================================================================
+       9. ZWEISTUFIGE AUFLÖSUNG
+       ======================================================================== */
+    function openTwoStageResolution() {
+      stopTimer();
+
+      const imposterNames = state.round.imposterIndices.map((i) => state.players[i]);
+      els.resultImposterHeading.textContent = imposterNames.length > 1
+        ? "Die Imposter waren"
+        : "Der Imposter war";
+      els.resultImposterNames.textContent = imposterNames.join(" & ");
+
+      // Stufe 1 sichtbar, Stufe 2 zunächst verborgen
+      els.lastChanceNote.style.display = "block";
+      els.btnRevealWord.style.display = "block";
+      els.wordRevealBox.classList.remove("visible");
+
+      // Stufe 2 Daten vorbereiten
+      els.summarySecretWord.textContent = state.round.secretWord;
+      els.summaryCategory.textContent = state.round.category;
+      if (state.mode === "similar") {
+        els.summaryImposterWordRow.style.display = "flex";
+        els.summaryImposterWord.textContent = state.round.imposterWord;
+      } else {
+        els.summaryImposterWordRow.style.display = "none";
+      }
+
+      showScreen("result");
+    }
+
+    function revealSecretWordStage() {
+      els.btnRevealWord.style.display = "none";
+      els.lastChanceNote.style.display = "none";
+      els.wordRevealBox.classList.add("visible");
+    }
+
+    /* ========================================================================
+       10. EVENT-LISTENER & INITIALISIERUNG
+       ======================================================================== */
+    function initEvents() {
+      // Spieler hinzufügen
+      els.btnAddPlayer.addEventListener("click", () => {
+        if (state.players.length < 12) {
+          state.players.push(`Spieler ${state.players.length + 1}`);
+          renderPlayers();
+          saveState();
+        }
+      });
+
+      // Anzahl Imposter
+      [els.btnImp1, els.btnImp2].forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.disabled) return;
+          state.imposterCount = Number(btn.dataset.imposters);
+          updateImposterAvailability();
+          saveState();
+        });
+      });
+
+      // Spielmodus
+      [els.btnModeClassic, els.btnModeSimilar].forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.mode = btn.dataset.mode;
+          updateModeUI();
+          saveState();
+        });
+      });
+
+      // Schwierigkeitsgrad
+      document.querySelectorAll("[data-difficulty]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.difficulty = btn.dataset.difficulty;
+          updateDifficultyUI();
+          saveState();
+        });
+      });
+
+      // Kategorie-Hinweis Schalter
+      els.toggleCategoryHint.addEventListener("change", (e) => {
+        state.showCategoryHint = e.target.checked;
+        saveState();
+      });
+
+      // Timer-Auswahl
+      document.querySelectorAll("[data-timer]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.timerSeconds = Number(btn.dataset.timer);
+          updateTimerSetupUI();
+          saveState();
+        });
+      });
+
+      // Gespielte Wörter zurücksetzen
+      els.btnResetHistory.addEventListener("click", () => {
+        state.usedClassicKeys.clear();
+        state.usedSimilarKeys.clear();
+        saveState();
+        updateUsedWordsUI();
+      });
+
+      // Gedrückt-halten-Events (Pointer + Touch/Mouse Fallback + Kontextmenü blockieren)
+      els.holdZone.addEventListener("contextmenu", (e) => e.preventDefault());
+      els.holdZone.addEventListener("pointerdown", startHolding);
+      window.addEventListener("pointerup", stopHolding);
+      window.addEventListener("pointercancel", stopHolding);
+      els.holdZone.addEventListener("pointerleave", stopHolding);
+      // Tastatur-Bedienung (Leertaste/Enter)
+      els.holdZone.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "Enter") startHolding(e);
+      });
+      els.holdZone.addEventListener("keyup", (e) => {
+        if (e.code === "Space" || e.code === "Enter") stopHolding(e);
+      });
+
+      // Navigation & Spielaktionen
+      els.btnStartRound.addEventListener("click", startNewRound);
+      els.btnNextPlayer.addEventListener("click", handleNextPlayer);
+      els.btnTimerToggle.addEventListener("click", toggleTimer);
+      els.btnTimerReset.addEventListener("click", resetTimer);
+      els.btnRevealImposter.addEventListener("click", openTwoStageResolution);
+      els.btnRevealWord.addEventListener("click", revealSecretWordStage);
+      els.btnNewRound.addEventListener("click", startNewRound);
+      els.btnEditSettings.addEventListener("click", () => {
+        stopTimer();
+        renderPlayers();
+        updateUsedWordsUI();
+        showScreen("setup");
+      });
+    }
+
+    // App starten
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      renderPlayers();
+      renderCategories();
+      updateModeUI();
+      updateDifficultyUI();
+      updateTimerSetupUI();
+      updateUsedWordsUI();
+      initEvents();
+    });
+  </script>
+</body>
+</html>
